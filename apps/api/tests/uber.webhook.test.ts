@@ -1,3 +1,4 @@
+import type { RequestHandler } from 'express';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
@@ -10,6 +11,7 @@ import { createUberWebhookHandler } from '../src/webhooks/uber.webhook.js';
 import { silentLogger } from './helpers.js';
 
 const SIGNING_KEY = 'whk_test';
+const noop: RequestHandler = (_req, res) => void res.sendStatus(204);
 
 function baseDelivery(): DeliveryRow {
   return {
@@ -87,7 +89,8 @@ function setup() {
     logger: silentLogger,
   });
 
-  const app = createApp({ logger: silentLogger, webhooks: { uber: handler } });
+  const app = createApp({ logger: silentLogger, webhooks: { uber: handler, whatsapp: noop, whatsappVerify: noop },
+  });
   return { app, state, notifier };
 }
 

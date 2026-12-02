@@ -29,6 +29,9 @@ describe('loadEnv', () => {
     SUPABASE_URL: 'https://x.supabase.co',
     SUPABASE_SERVICE_ROLE_KEY: 'k',
     ENCRYPTION_KEY: key,
+    OPENAI_API_KEY: 'sk-test',
+    META_APP_SECRET: 'secret',
+    META_WEBHOOK_VERIFY_TOKEN: 'verify',
   };
 
   it('applique les valeurs par défaut et ignore les variables vides', () => {
@@ -36,6 +39,14 @@ describe('loadEnv', () => {
     expect(env.UBER_DIRECT_API_BASE_URL).toBe('https://api.uber.com/v1');
     expect(env.UBER_DIRECT_CLIENT_ID).toBeUndefined();
     expect(env.UBER_DIRECT_ROBO_COURIER).toBe(false);
+  });
+
+  it('exige la clé Anthropic seulement si ce fournisseur est choisi', () => {
+    expect(loadEnv(base).AI_PROVIDER).toBe('openai');
+    expect(() => loadEnv({ ...base, AI_PROVIDER: 'anthropic' })).toThrow(/ANTHROPIC_API_KEY/);
+    const env = loadEnv({ ...base, AI_PROVIDER: 'anthropic', ANTHROPIC_API_KEY: 'sk-ant-test' });
+    expect(env.ANTHROPIC_CHAT_MODEL).toBe('claude-opus-5-5');
+    expect(env.ANTHROPIC_EFFORT).toBe('low');
   });
 
   it('liste les variables manquantes ou invalides', () => {

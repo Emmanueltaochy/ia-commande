@@ -2,6 +2,8 @@ import express, { Router, type RequestHandler } from 'express';
 
 export interface WebhookHandlers {
   uber: RequestHandler;
+  whatsappVerify: RequestHandler;
+  whatsapp: RequestHandler;
 }
 
 /**
@@ -13,6 +15,8 @@ export function createWebhookRouter(handlers: WebhookHandlers): Router {
   const rawBody = express.raw({ type: '*/*', limit: '1mb' });
 
   router.post('/uber', rawBody, handlers.uber);
+  router.get('/whatsapp', handlers.whatsappVerify);
+  router.post('/whatsapp', rawBody, handlers.whatsapp);
 
   return router;
 }

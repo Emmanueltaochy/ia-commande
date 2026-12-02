@@ -1,6 +1,28 @@
 import { DatabaseError } from '../lib/errors.js';
 import type { Db } from '../lib/supabase.js';
-import type { OrderStatus } from '../types/database.js';
+import type { OrderRow, OrderStatus } from '../types/database.js';
+
+export type NewOrder = Pick<
+  OrderRow,
+  | 'merchant_id'
+  | 'customer_id'
+  | 'conversation_id'
+  | 'channel'
+  | 'items'
+  | 'currency'
+  | 'subtotal_cents'
+  | 'delivery_fee_cents'
+  | 'total_cents'
+  | 'application_fee_cents'
+  | 'dropoff_name'
+  | 'dropoff_phone'
+  | 'dropoff_address'
+  | 'dropoff_notes'
+  | 'requires_age_check'
+  | 'uber_quote_id'
+  | 'uber_quote_expires_at'
+  | 'estimated_dropoff_at'
+>;
 
 /** Statuts depuis lesquels un événement de livraison a le droit de faire évoluer la commande. */
 const DELIVERY_DRIVEN_STATUSES: OrderStatus[] = [
@@ -28,5 +50,43 @@ export class OrdersRepository {
       .eq('id', orderId)
       .in('status', DELIVERY_DRIVEN_STATUSES);
     if (error) throw new DatabaseError('orders.applyDeliveryProgress', error);
+  }
+
+  /** Crée la commande en attente de paiement (le numéro est attribué par la base). */
+  async create(order: NewOrder): Promise<OrderRow> {
+    const { data, error } = await this.db.from('orders').insert(order).select('*').single();
+    if (error) throw new DatabaseError('orders.create', error);
+    return data as OrderRow;
+  }
+
+  async findById(id: string): Promise<OrderRow | null> {
+    const { data, error } = await this.db.from('orders').select('*').eq('id', id).maybeSingle();
+    if (error) throw new DatabaseError('orders.findById', error);
+    return data as OrderRow | null;
+  }
+
+  async attachCheckout(
+    id: string,
+    checkout: { sessionId: string; url: string; expiresAt: string | null },
+  ): Promise<void> {
+    const { error } = await this.db
+      .from('orders')
+      .update({
+        stripe_checkout_session_id: checkout.sessionId,
+        checkout_url: checkout.url,
+        checkout_expires_at: checkout.expiresAt,
+      })
+      .eq('id', id);
+    if (error) throw new DatabaseError('orders.attachCheckout', error);
+  }
+
+  /** Annule une commande tant qu'elle n'a pas été payée. */
+  async cancelUnpaid(id: string, reason: string): Promise<void> {
+    const { error } = await this.db
+      .from('orders')
+      .update({ status: 'canceled', canceled_at: new Date().toISOString(), cancel_reason: reason })
+      .eq('id', id)
+      .eq('status', 'awaiting_payment');
+    if (error) throw new DatabaseError('orders.cancelUnpaid', error);
   }
 }

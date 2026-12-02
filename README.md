@@ -10,7 +10,7 @@ déclenchement automatique d'un coursier Uber Direct.
 |---|---|---|
 | 1 | Architecture, `.env.example`, schéma Supabase (tables, index, RLS) | ✅ |
 | 2 | Intégration Uber Direct (OAuth, devis, course, webhook de statut) | ✅ |
-| 3 | Moteur IA & WhatsApp (webhook, Whisper, boucle d'agent, mémoire) | à faire |
+| 3 | Moteur IA & WhatsApp (webhook, Whisper, boucle d'agent, mémoire) | ✅ |
 | 4 | Stripe Connect (Checkout, webhook → course Uber) + import catalogue IA | à faire |
 | 5 | Dashboard commerçant (Next.js + Tailwind) | à faire |
 
@@ -27,7 +27,7 @@ ia-commande/
 │   │   │   ├── controllers/      # Endpoints du dashboard (catalogue, commandes, onboarding)
 │   │   │   ├── webhooks/         # Entrées externes : Meta, Stripe, Uber (signature + idempotence)
 │   │   │   ├── services/
-│   │   │   │   ├── ai/           # Boucle d'agent, tools, prompts, transcription, import catalogue
+│   │   │   │   ├── ai/           # Boucle d'agent, tools, prompt, mémoire ; adaptateurs openai/ et anthropic/
 │   │   │   │   ├── messaging/    # Clients WhatsApp Cloud API / Instagram Messaging
 │   │   │   │   ├── uber/         # Token OAuth, devis, création de course
 │   │   │   │   ├── stripe/       # Connect Express, Checkout, commission
@@ -69,9 +69,37 @@ npm run typecheck
 Dans le tableau de bord Uber Direct, déclarer le webhook `{API_BASE_URL}/webhooks/uber`
 pour l'événement `event.delivery_status` et reporter sa clé de signature.
 
+## Agent IA et WhatsApp
+
+Parcours d'un message : `POST /webhooks/whatsapp` (signature vérifiée, réponse 200
+immédiate) → transcription de la note vocale ou lecture de la photo → enregistrement
+→ boucle d'agent → réponse WhatsApp.
+
+| Élément | Fichier |
+|---|---|
+| Webhook WhatsApp (vérification + messages) | `apps/api/src/webhooks/whatsapp.webhook.ts` |
+| Traitement d'un message entrant | `apps/api/src/services/messaging/inboundMessage.service.ts` |
+| Client WhatsApp Cloud API | `apps/api/src/services/messaging/whatsappClient.ts` |
+| Boucle d'agent | `apps/api/src/services/ai/agent.service.ts` |
+| Consignes de l'agent | `apps/api/src/services/ai/prompts.ts` |
+| Mémoire de conversation | `apps/api/src/services/ai/conversationMemory.ts` |
+| Tools `search_catalog`, `get_delivery_quote`, `create_payment_link` | `apps/api/src/services/ai/tools/` |
+| Création de la commande | `apps/api/src/services/orders/checkout.service.ts` |
+| Notifications de livraison au client | `apps/api/src/services/messaging/whatsappDeliveryNotifier.ts` |
+
+**Choix du modèle.** `AI_PROVIDER=openai` (GPT-4o) ou `AI_PROVIDER=anthropic` (Claude) :
+l'agent et la lecture de photos basculent d'un fournisseur à l'autre sans autre
+changement, y compris en cours de conversation. Les notes vocales sont toujours
+transcrites par Whisper (OpenAI).
+
+**Configuration Meta.** Dans l'app Meta, déclarer le webhook
+`{API_BASE_URL}/webhooks/whatsapp` avec le jeton `META_WEBHOOK_VERIFY_TOKEN`, et
+s'abonner au champ `messages`.
+
 ## Base de données
 
-Script : [`supabase/migrations/20261202000000_init_schema.sql`](supabase/migrations/20261202000000_init_schema.sql)
+Scripts : [`supabase/migrations/`](supabase/migrations/) (schéma initial, puis fonction de
+recherche catalogue `search_products`).
 
 Application : `supabase db push`, ou coller le fichier dans l'éditeur SQL de Supabase.
 
