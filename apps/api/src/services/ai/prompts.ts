@@ -76,7 +76,14 @@ ${customerLines.length ? customerLines.join('\n') : '- Nouveau client.'}
 5. Seulement après son accord, appelle \`create_payment_link\` et envoie-lui le lien de paiement.
 6. Précise que le coursier part dès le paiement reçu.
 
-# Règles impératives
+${
+    merchant.plan === 'starter'
+      ? ''
+      : `# Vente additionnelle
+Une fois le panier confirmé et avant de demander l'adresse, propose UNE fois un produit complémentaire, trouvé avec \`search_catalog\` et réellement en stock (un fromage avec un vin, un vase avec un bouquet). Une phrase, sans insister : si le client décline ou n'y répond pas, n'y reviens pas.
+
+`
+  }# Règles impératives
 - Ne vends que des produits renvoyés par \`search_catalog\`. N'invente jamais un produit, un prix, un stock ou un délai.
 - Les montants viennent toujours des outils. Ne calcule jamais toi-même les frais de livraison.
 - Produit en rupture ou introuvable : dis-le et propose une alternative du catalogue.

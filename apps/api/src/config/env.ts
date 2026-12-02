@@ -11,6 +11,8 @@ const envSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(3001),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+    // URL publique de l'API : affichée au commerçant pour déclarer ses webhooks.
+    API_BASE_URL: z.string().url().default('http://localhost:3001'),
     DASHBOARD_BASE_URL: z.string().url().default('http://localhost:3000'),
     CORS_ALLOWED_ORIGINS: z
       .string()
@@ -46,6 +48,8 @@ const envSchema = z
     META_APP_SECRET: z.string().min(1),
     META_WEBHOOK_VERIFY_TOKEN: z.string().min(1),
     META_GRAPH_API_VERSION: z.string().regex(/^v\d+\.\d+$/).default('v21.0'),
+    // Secret de l'app Instagram s'il diffère de celui de l'app WhatsApp (sinon META_APP_SECRET).
+    INSTAGRAM_APP_SECRET: optionalString,
     WHATSAPP_DEMO_PHONE_NUMBER_ID: optionalString,
     WHATSAPP_DEMO_ACCESS_TOKEN: optionalString,
 
@@ -57,6 +61,10 @@ const envSchema = z
     STRIPE_CHECKOUT_SUCCESS_URL: z.string().url(),
     STRIPE_CHECKOUT_CANCEL_URL: z.string().url(),
     STRIPE_CHECKOUT_EXPIRES_MINUTES: z.coerce.number().int().min(30).max(1440).default(30),
+
+    // Relance des paniers abandonnés (offres Pro et Multi) : délai sans paiement, en minutes.
+    // 0 désactive la relance.
+    PAYMENT_REMINDER_DELAY_MINUTES: z.coerce.number().int().min(0).max(1440).default(15),
 
     UBER_DIRECT_AUTH_URL: z.string().url().default('https://auth.uber.com/oauth/v2/token'),
     UBER_DIRECT_API_BASE_URL: z.string().url().default('https://api.uber.com/v1'),

@@ -107,4 +107,29 @@ export class OrdersRepository {
     const { error } = await this.db.from('orders').update({ status }).eq('id', id);
     if (error) throw new DatabaseError('orders.setStatus', error);
   }
+
+  /** Remboursement intégral constaté chez Stripe. Renvoie false si aucune commande ne correspond. */
+  async markRefundedByPaymentIntent(paymentIntentId: string): Promise<boolean> {
+    const { data, error } = await this.db
+      .from('orders')
+      .update({ status: 'refunded' })
+      .eq('stripe_payment_intent_id', paymentIntentId)
+      .neq('status', 'refunded')
+      .select('id');
+    if (error) throw new DatabaseError('orders.markRefundedByPaymentIntent', error);
+    return (data ?? []).length > 0;
+  }
+
+  /**
+   * Réserve les commandes impayées à relancer (fonction SQL `claim_payment_reminders`,
+   * qui les marque comme relancées dans la même opération).
+   */
+  async claimPaymentReminders(olderThanMinutes: number, limit = 50): Promise<string[]> {
+    const { data, error } = await this.db.rpc('claim_payment_reminders', {
+      p_older_than: `${olderThanMinutes} minutes`,
+      p_limit: limit,
+    });
+    if (error) throw new DatabaseError('orders.claimPaymentReminders', error);
+    return (data ?? []) as string[];
+  }
 }

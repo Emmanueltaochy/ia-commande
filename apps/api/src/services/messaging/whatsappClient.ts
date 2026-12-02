@@ -1,5 +1,8 @@
 import type { Logger } from '../../config/logger.js';
 import { AppError } from '../../lib/errors.js';
+import type { DownloadedMedia } from './channelGateway.js';
+
+export type { DownloadedMedia };
 
 export class WhatsAppApiError extends AppError {
   constructor(
@@ -23,11 +26,6 @@ export interface WhatsAppClientOptions {
 export interface WhatsAppAccount {
   phoneNumberId: string;
   accessToken: string;
-}
-
-export interface DownloadedMedia {
-  data: Buffer;
-  mimeType: string;
 }
 
 /** Limite WhatsApp d'un message texte. */
@@ -65,6 +63,21 @@ export class WhatsAppClient {
       },
     );
     return response.messages?.[0]?.id ?? null;
+  }
+
+  /** Lit la fiche du numéro : sert à vérifier un couple numéro / jeton au moment où on l'enregistre. */
+  async getPhoneNumber(
+    account: WhatsAppAccount,
+  ): Promise<{ displayPhoneNumber: string | null; verifiedName: string | null }> {
+    const data = await this.graph<{ display_phone_number?: string; verified_name?: string }>(
+      account,
+      `/${encodeURIComponent(account.phoneNumberId)}?fields=display_phone_number,verified_name`,
+      { method: 'GET' },
+    );
+    return {
+      displayPhoneNumber: data.display_phone_number ?? null,
+      verifiedName: data.verified_name ?? null,
+    };
   }
 
   /**

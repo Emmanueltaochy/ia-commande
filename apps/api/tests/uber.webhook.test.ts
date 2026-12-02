@@ -89,7 +89,7 @@ function setup() {
     logger: silentLogger,
   });
 
-  const app = createApp({ logger: silentLogger, webhooks: { uber: handler, whatsapp: noop, whatsappVerify: noop, stripe: noop, stripeConnect: noop },
+  const app = createApp({ logger: silentLogger, webhooks: { uber: handler, whatsapp: noop, whatsappVerify: noop, instagram: noop, stripe: noop, stripeConnect: noop },
   });
   return { app, state, notifier };
 }

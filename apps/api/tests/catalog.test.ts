@@ -5,7 +5,7 @@ import { createApp } from '../src/app.js';
 import { createCatalogController } from '../src/controllers/catalog.controller.js';
 import { createOrdersController } from '../src/controllers/orders.controller.js';
 import { createPaymentsController } from '../src/controllers/payments.controller.js';
-import { createRequireMerchant } from '../src/middlewares/auth.js';
+import { createRequireMerchant, createRequireUser } from '../src/middlewares/auth.js';
 import type { ProductWrite } from '../src/repositories/products.repository.js';
 import {
   catalogExtractionInstructions,
@@ -186,15 +186,23 @@ describe('API du dashboard', () => {
       syncAccountStatus: vi.fn(async () => ({ connected: true, chargesEnabled: true, payoutsEnabled: false })),
     };
     const noop = ((_req: unknown, res: { sendStatus: (c: number) => void }) => res.sendStatus(204)) as never;
+    const auth = {
+      verifyAccessToken: async (token: string) => {
+        const id = ({ 'jwt-a': 'user-a', 'jwt-orphelin': 'user-x' } as Record<string, string>)[token];
+        return id ? { id, email: `${id}@test.ch` } : null;
+      },
+      merchants: { findByOwnerUserId: async (userId: string) => (userId === 'user-a' ? merchant() : null) },
+    };
     const app = createApp({
       logger: silentLogger,
-      webhooks: { uber: noop, whatsapp: noop, whatsappVerify: noop, stripe: noop, stripeConnect: noop },
+      webhooks: { uber: noop, whatsapp: noop, whatsappVerify: noop, instagram: noop, stripe: noop, stripeConnect: noop },
       corsAllowedOrigins: ['https://app.test'],
       api: {
-        requireMerchant: createRequireMerchant({
-          verifyAccessToken: async (token) => ({ 'jwt-a': 'user-a', 'jwt-orphelin': 'user-x' })[token] ?? null,
-          merchants: { findByOwnerUserId: async (userId) => (userId === 'user-a' ? merchant() : null) },
-        }),
+        requireUser: createRequireUser(auth),
+        requireMerchant: createRequireMerchant(auth),
+        setup: { createShop: noop, status: noop, integrations: noop, connectWhatsApp: noop, connectInstagram: noop, connectUber: noop },
+        billing: { checkout: noop, portal: noop },
+        conversations: { reply: noop },
         catalog: createCatalogController(catalogImport),
         payments: createPaymentsController(connect),
         orders: createOrdersController({

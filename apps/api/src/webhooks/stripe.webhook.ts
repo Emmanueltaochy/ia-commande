@@ -2,7 +2,9 @@ import type { Request, RequestHandler, Response } from 'express';
 import type Stripe from 'stripe';
 import type { Logger } from '../config/logger.js';
 import type { MerchantsRepository } from '../repositories/merchants.repository.js';
+import type { OrdersRepository } from '../repositories/orders.repository.js';
 import type { WebhookEventsRepository } from '../repositories/webhookEvents.repository.js';
+import type { BillingService } from '../services/billing/billing.service.js';
 import type { OrderFulfillmentService } from '../services/orders/orderFulfillment.service.js';
 
 export type StripeEventHandlers = Partial<Record<string, (event: Stripe.Event) => Promise<void>>>;
@@ -86,9 +88,14 @@ function orderIdOf(session: Stripe.Checkout.Session): string | null {
 /** Événements du compte plateforme : paiements des clients finaux. */
 export function createPlatformEventHandlers(
   fulfillment: Pick<OrderFulfillmentService, 'handleCheckoutPaid' | 'handleCheckoutExpired'>,
+  orders?: Pick<OrdersRepository, 'markRefundedByPaymentIntent'>,
+  billing?: Pick<BillingService, 'syncSubscription'>,
 ): StripeEventHandlers {
   const onPaid = async (event: Stripe.Event): Promise<void> => {
     const session = event.data.object as Stripe.Checkout.Session;
+    // Les souscriptions d'abonnement passent aussi par Checkout : elles sont suivies
+    // par les événements `customer.subscription.*`, pas ici.
+    if (session.mode && session.mode !== 'payment') return;
     await fulfillment.handleCheckoutPaid({
       sessionId: session.id,
       orderId: orderIdOf(session),
@@ -99,7 +106,20 @@ export function createPlatformEventHandlers(
           : (session.payment_intent?.id ?? null),
     });
   };
+  const onSubscription = async (event: Stripe.Event): Promise<void> => {
+    const subscription = event.data.object as Stripe.Subscription;
+    await billing?.syncSubscription({
+      id: subscription.id,
+      status: subscription.status,
+      customerId:
+        typeof subscription.customer === 'string' ? subscription.customer : subscription.customer.id,
+      metadata: subscription.metadata ?? {},
+    });
+  };
   return {
+    'customer.subscription.created': onSubscription,
+    'customer.subscription.updated': onSubscription,
+    'customer.subscription.deleted': onSubscription,
     'checkout.session.completed': onPaid,
     'checkout.session.async_payment_succeeded': onPaid,
     'checkout.session.expired': async (event) => {
@@ -107,6 +127,15 @@ export function createPlatformEventHandlers(
     },
     'checkout.session.async_payment_failed': async (event) => {
       await fulfillment.handleCheckoutExpired(orderIdOf(event.data.object as Stripe.Checkout.Session));
+    },
+    // Remboursement fait depuis Stripe : la commande le reflète (remboursement intégral seulement).
+    'charge.refunded': async (event) => {
+      const charge = event.data.object as Stripe.Charge;
+      const paymentIntentId =
+        typeof charge.payment_intent === 'string' ? charge.payment_intent : charge.payment_intent?.id;
+      if (orders && charge.refunded && paymentIntentId) {
+        await orders.markRefundedByPaymentIntent(paymentIntentId);
+      }
     },
   };
 }

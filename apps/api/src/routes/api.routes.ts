@@ -2,7 +2,18 @@ import express, { Router, type ErrorRequestHandler, type RequestHandler } from '
 import multer from 'multer';
 
 export interface ApiHandlers {
+  requireUser: RequestHandler;
   requireMerchant: RequestHandler;
+  setup: {
+    createShop: RequestHandler;
+    status: RequestHandler;
+    integrations: RequestHandler;
+    connectWhatsApp: RequestHandler;
+    connectInstagram: RequestHandler;
+    connectUber: RequestHandler;
+  };
+  conversations: { reply: RequestHandler };
+  billing: { checkout: RequestHandler; portal: RequestHandler };
   catalog: { preview: RequestHandler; commit: RequestHandler };
   payments: { onboarding: RequestHandler; status: RequestHandler };
   orders: { retryDelivery: RequestHandler };
@@ -12,6 +23,7 @@ export interface ApiHandlers {
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
 /** API du dashboard commerçant. Toutes les routes exigent un jeton Supabase valide. */
+// Les préflights CORS (OPTIONS) sont traités avant ce routeur : ils n'ont pas de jeton.
 export function createApiRouter(handlers: ApiHandlers): Router {
   const router = Router();
   const upload = multer({
@@ -19,7 +31,20 @@ export function createApiRouter(handlers: ApiHandlers): Router {
     limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
   });
 
+  const json = express.json({ limit: '100kb' });
+
+  // Seule route ouverte à un compte qui n'a pas encore de boutique.
+  router.post('/onboarding', handlers.requireUser, json, handlers.setup.createShop);
+
   router.use(handlers.requireMerchant);
+
+  router.get('/setup', handlers.setup.status);
+  router.get('/integrations', handlers.setup.integrations);
+  router.put('/integrations/whatsapp', json, handlers.setup.connectWhatsApp);
+  router.put('/integrations/instagram', json, handlers.setup.connectInstagram);
+  router.put('/integrations/uber', json, handlers.setup.connectUber);
+
+  router.post('/conversations/:conversationId/messages', json, handlers.conversations.reply);
 
   router.post(
     '/catalog/import/preview',
@@ -28,6 +53,9 @@ export function createApiRouter(handlers: ApiHandlers): Router {
     handlers.catalog.preview,
   );
   router.post('/catalog/import/commit', express.json({ limit: '5mb' }), handlers.catalog.commit);
+
+  router.post('/billing/checkout', json, handlers.billing.checkout);
+  router.post('/billing/portal', handlers.billing.portal);
 
   router.post('/payments/onboarding', handlers.payments.onboarding);
   router.get('/payments/status', handlers.payments.status);

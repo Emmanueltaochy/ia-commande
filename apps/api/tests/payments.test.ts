@@ -316,7 +316,7 @@ describe('Webhooks Stripe', () => {
     const app = createApp({
       logger: silentLogger,
       webhooks: {
-        uber: noop, whatsapp: noop, whatsappVerify: noop,
+        uber: noop, whatsapp: noop, whatsappVerify: noop, instagram: noop,
         stripe: createStripeWebhookHandler({
           constructEvent, secret: SECRET, handlers: createPlatformEventHandlers(fulfillment), webhookEvents, logger: silentLogger,
         }),
@@ -328,7 +328,7 @@ describe('Webhooks Stripe', () => {
     const connectApp = createApp({
       logger: silentLogger,
       webhooks: {
-        uber: noop, whatsapp: noop, whatsappVerify: noop, stripe: noop,
+        uber: noop, whatsapp: noop, whatsappVerify: noop, instagram: noop, stripe: noop,
         stripeConnect: createStripeWebhookHandler({
           constructEvent, secret: SECRET, handlers: createConnectEventHandlers(merchants), webhookEvents, logger: silentLogger,
         }),

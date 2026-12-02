@@ -91,9 +91,14 @@ export interface MerchantRow {
   ai_paused: boolean;
   ai_instructions: string | null;
   whatsapp_phone_number_id: string | null;
+  whatsapp_display_number: string | null;
   instagram_account_id: string | null;
   plan: MerchantPlan;
   subscription_status: SubscriptionStatus;
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  included_orders: number;
+  overage_fee_cents: number;
   transaction_fee_bps: number;
   stripe_account_id: string | null;
   stripe_charges_enabled: boolean;

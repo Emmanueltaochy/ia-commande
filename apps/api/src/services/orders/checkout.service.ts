@@ -1,5 +1,6 @@
 import type { Logger } from '../../config/logger.js';
 import { normalizePhone } from '../../lib/format.js';
+import { isShopOpen } from '../../lib/openingHours.js';
 import type { ConversationsRepository } from '../../repositories/conversations.repository.js';
 import type { CustomersRepository } from '../../repositories/customers.repository.js';
 import type { OrdersRepository } from '../../repositories/orders.repository.js';
@@ -54,6 +55,7 @@ export type CheckoutResult =
     }
   | { status: 'age_confirmation_required' }
   | { status: 'phone_required' }
+  | { status: 'shop_closed' }
   | { status: 'delivery_fee_changed'; quote: StoredQuote; totalCents: number }
   | { status: 'payment_unavailable' };
 
@@ -65,6 +67,7 @@ export interface CheckoutServiceDeps {
   quotes: Pick<DeliveryQuoteService, 'reusableQuote' | 'quoteForConversation'>;
   provider: CheckoutProvider;
   logger: Logger;
+  now?: () => Date;
 }
 
 /**
@@ -81,6 +84,9 @@ export class CheckoutService {
   ): Promise<CheckoutResult> {
     const { merchant, customer, conversation } = context;
     const { logger } = this.deps;
+
+    // Boutique fermée : personne pour préparer la commande ni la remettre au coursier.
+    if (!isShopOpen(merchant, this.deps.now?.() ?? new Date())) return { status: 'shop_closed' };
 
     // Le même produit cité deux fois : on additionne les quantités.
     const quantities = new Map<string, number>();

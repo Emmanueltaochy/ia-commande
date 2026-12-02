@@ -1,5 +1,6 @@
 import type { Request, RequestHandler, Response } from 'express';
 import type { Logger } from '../config/logger.js';
+import { fromWhatsApp, type InboundEvent } from '../services/messaging/inboundEvent.js';
 import { verifyMetaSignature } from '../services/messaging/metaSignature.js';
 import type { InboundWhatsAppEvent, WhatsAppWebhookPayload } from '../types/whatsapp.js';
 
@@ -7,7 +8,7 @@ export interface WhatsAppWebhookDeps {
   appSecret: string;
   verifyToken: string;
   /** Traite un message entrant. Appelé APRÈS la réponse HTTP, sans être attendu. */
-  dispatch: (event: InboundWhatsAppEvent) => Promise<void>;
+  dispatch: (event: InboundEvent) => Promise<void>;
   logger: Logger;
 }
 
@@ -81,10 +82,11 @@ export function createWhatsAppWebhookHandler(deps: WhatsAppWebhookDeps): Request
     res.status(200).json({ received: true });
 
     if (payload?.object !== 'whatsapp_business_account') return;
-    for (const event of extractInboundEvents(payload)) {
+    for (const whatsappEvent of extractInboundEvents(payload)) {
+      const event = fromWhatsApp(whatsappEvent);
       deps.dispatch(event).catch((error: unknown) => {
         logger.error(
-          { err: error, messageId: event.message.id },
+          { err: error, messageId: event.messageId },
           'Webhook WhatsApp : échec du traitement du message',
         );
       });

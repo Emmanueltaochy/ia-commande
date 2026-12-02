@@ -25,4 +25,15 @@ export class MerchantIntegrationsRepository {
     if (error) throw new DatabaseError('merchant_integrations.findByUberCustomerId', error);
     return data as MerchantIntegrationRow | null;
   }
+
+  /** Crée ou complète les identifiants d'un commerçant ; les champs absents sont conservés. */
+  async upsert(
+    merchantId: string,
+    fields: Partial<Omit<MerchantIntegrationRow, 'merchant_id'>>,
+  ): Promise<void> {
+    const { error } = await this.db
+      .from('merchant_integrations')
+      .upsert({ merchant_id: merchantId, ...fields }, { onConflict: 'merchant_id' });
+    if (error) throw new DatabaseError('merchant_integrations.upsert', error);
+  }
 }

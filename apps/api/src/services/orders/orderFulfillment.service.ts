@@ -30,6 +30,8 @@ export interface OrderFulfillmentDeps {
   deliveries: Pick<DeliveriesRepository, 'findLatestByOrderId' | 'upsertFromUber'>;
   uber: Pick<UberDirectService, 'createDelivery'>;
   messenger: Pick<CustomerMessenger, 'sendAboutOrder'>;
+  /** Déclare la commande payée à la facturation de l'abonnement (à l'usage). */
+  onOrderPaid?: (order: OrderRow) => Promise<void>;
   logger: Logger;
   now?: () => Date;
 }
@@ -75,6 +77,7 @@ export class OrderFulfillmentService {
       return; // déjà traitée
     }
     logger.info({ orderId: order.id, orderNumber: order.order_number }, 'Commande payée');
+    if (justPaid) await this.deps.onOrderPaid?.(order).catch(() => undefined);
     await this.requestDelivery(order.id);
   }
 

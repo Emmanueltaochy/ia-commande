@@ -11,7 +11,9 @@ import {
   WhatsAppDeliveryNotifier,
 } from '../src/services/messaging/whatsappDeliveryNotifier.js';
 import type { ConversationRow, DeliveryRow, MerchantRow } from '../src/types/database.js';
-import type { InboundWhatsAppEvent, WhatsAppInboundMessage } from '../src/types/whatsapp.js';
+import { WhatsAppGateway } from '../src/services/messaging/gateways.js';
+import { fromWhatsApp, type InboundEvent } from '../src/services/messaging/inboundEvent.js';
+import type { WhatsAppInboundMessage } from '../src/types/whatsapp.js';
 import {
   createWhatsAppVerifyHandler,
   createWhatsAppWebhookHandler,
@@ -40,14 +42,16 @@ function setup(overrides: { merchant?: Partial<MerchantRow>; conversation?: Part
   };
 
   const service = new InboundMessageService({
-    merchants: {
-      findByWhatsAppPhoneNumberId: async (id) => (id === 'pn_1' ? merchantRow : null),
+    gateways: {
+      whatsapp: new WhatsAppGateway(
+        { findByWhatsAppPhoneNumberId: async (id) => (id === 'pn_1' ? merchantRow : null) },
+        { forMerchant: async () => ACCOUNT },
+        whatsapp,
+      ),
     },
     customers,
     conversations,
     messages,
-    whatsapp,
-    accounts: { forMerchant: async () => ACCOUNT },
     transcriber,
     imageReader,
     agent,
@@ -56,11 +60,12 @@ function setup(overrides: { merchant?: Partial<MerchantRow>; conversation?: Part
     now: () => new Date('2026-12-02T17:00:00Z'),
   });
 
-  const event = (message: Partial<WhatsAppInboundMessage>, phoneNumberId = 'pn_1'): InboundWhatsAppEvent => ({
-    phoneNumberId,
-    contactName: 'Léa',
-    message: { id: 'wamid.1', from: '41790000000', timestamp: '1796230800', type: 'text', ...message },
-  });
+  const event = (message: Partial<WhatsAppInboundMessage>, phoneNumberId = 'pn_1'): InboundEvent =>
+    fromWhatsApp({
+      phoneNumberId,
+      contactName: 'Léa',
+      message: { id: 'wamid.1', from: '41790000000', timestamp: '1796230800', type: 'text', ...message },
+    });
 
   return { service, event, messages, whatsapp, transcriber, imageReader, agent, customers, conversations };
 }
@@ -217,7 +222,7 @@ describe('InboundMessageService', () => {
 
 describe('Webhook WhatsApp', () => {
   const SECRET = 'app_secret';
-  let dispatched: InboundWhatsAppEvent[];
+  let dispatched: InboundEvent[];
   let app: ReturnType<typeof createApp>;
 
   beforeEach(() => {
@@ -227,6 +232,7 @@ describe('Webhook WhatsApp', () => {
       logger: silentLogger,
       webhooks: {
         uber: noop as never,
+        instagram: noop as never,
         stripe: noop as never,
         stripeConnect: noop as never,
         whatsappVerify: createWhatsAppVerifyHandler({ verifyToken: 'verify_me' }),
@@ -288,7 +294,7 @@ describe('Webhook WhatsApp', () => {
   it('accuse réception et transmet chaque message entrant', async () => {
     const res = await post(JSON.stringify(payload));
     expect(res.status).toBe(200);
-    expect(dispatched.map((event) => [event.phoneNumberId, event.contactName, event.message.id])).toEqual([
+    expect(dispatched.map((event) => [event.accountId, event.contactName, event.messageId])).toEqual([
       ['pn_1', 'Léa', 'wamid.1'],
       ['pn_1', 'Léa', 'wamid.2'],
     ]);
@@ -394,8 +400,13 @@ describe('Notifications de livraison WhatsApp', () => {
     const messenger = new CustomerMessenger({
       customers: { findById: async () => customer() },
       messages,
-      accounts: { forMerchant: async () => ACCOUNT },
-      whatsapp: { sendText },
+      gateways: {
+        whatsapp: new WhatsAppGateway(
+          { findByWhatsAppPhoneNumberId: async () => m },
+          { forMerchant: async () => ACCOUNT },
+          { sendText, markAsReadAndTyping: async () => {}, downloadMedia: async () => ({ data: Buffer.alloc(0), mimeType: '' }) },
+        ),
+      },
       logger: silentLogger,
     });
     const notifier = new WhatsAppDeliveryNotifier({

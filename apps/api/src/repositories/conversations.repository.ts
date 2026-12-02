@@ -42,6 +42,7 @@ export class ConversationsRepository {
     id: string,
     changes: Partial<{
       status: ConversationStatus;
+      ai_paused: boolean;
       context: ConversationContext;
       last_inbound_at: string;
       last_message_at: string;

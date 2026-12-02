@@ -17,6 +17,19 @@ const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT, env: env.NODE_ENV }, 'API Click-to-Deliver démarrée');
 });
 
+// Relance des paniers abandonnés : passage toutes les 5 minutes. Le choix des commandes
+// est atomique en base, donc plusieurs instances peuvent tourner sans doublon.
+if (env.PAYMENT_REMINDER_DELAY_MINUTES > 0) {
+  setInterval(
+    () => {
+      container.paymentReminders
+        .run()
+        .catch((error: unknown) => logger.error({ err: error }, 'Relance des paniers : échec du passage'));
+    },
+    5 * 60 * 1000,
+  ).unref();
+}
+
 function shutdown(signal: string): void {
   logger.info({ signal }, 'Arrêt en cours');
   server.close(() => process.exit(0));

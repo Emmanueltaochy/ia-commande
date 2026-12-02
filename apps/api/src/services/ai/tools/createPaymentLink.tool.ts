@@ -143,6 +143,12 @@ export function createCreatePaymentLinkTool(
             error: 'phone_required',
             message: 'Demande un numéro de téléphone au format international pour le coursier.',
           };
+        case 'shop_closed':
+          return {
+            error: 'shop_closed',
+            message:
+              "La boutique est fermée en ce moment : aucune commande ne peut partir. Indique la prochaine ouverture d'après les horaires et propose au client de revenir à ce moment-là.",
+          };
         case 'delivery_fee_changed':
           return {
             error: 'delivery_fee_changed',

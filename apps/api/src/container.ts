@@ -11,10 +11,13 @@ import { CustomersRepository } from './repositories/customers.repository.js';
 import { MerchantsRepository } from './repositories/merchants.repository.js';
 import { MessagesRepository } from './repositories/messages.repository.js';
 import { ProductsRepository } from './repositories/products.repository.js';
+import { createBillingController } from './controllers/billing.controller.js';
 import { createCatalogController } from './controllers/catalog.controller.js';
 import { createOrdersController } from './controllers/orders.controller.js';
+import { createConversationsController } from './controllers/conversations.controller.js';
 import { createPaymentsController } from './controllers/payments.controller.js';
-import { createRequireMerchant } from './middlewares/auth.js';
+import { createSetupController } from './controllers/setup.controller.js';
+import { createRequireMerchant, createRequireUser, type AuthDeps } from './middlewares/auth.js';
 import { AgentService } from './services/ai/agent.service.js';
 import { AnthropicCatalogExtractor } from './services/ai/anthropic/anthropicCatalogExtractor.js';
 import { AnthropicChatModel } from './services/ai/anthropic/anthropicChatModel.js';
@@ -28,9 +31,13 @@ import type { ChatModel, ImageReader } from './services/ai/ports.js';
 import { createCreatePaymentLinkTool } from './services/ai/tools/createPaymentLink.tool.js';
 import { createGetDeliveryQuoteTool } from './services/ai/tools/getDeliveryQuote.tool.js';
 import { createSearchCatalogTool } from './services/ai/tools/searchCatalog.tool.js';
+import { BillingService } from './services/billing/billing.service.js';
 import type { CatalogExtractor } from './services/catalog/catalogExtraction.js';
 import { CatalogImportService } from './services/catalog/catalogImport.service.js';
 import { CustomerMessenger } from './services/messaging/customerMessenger.js';
+import { InstagramGateway, WhatsAppGateway } from './services/messaging/gateways.js';
+import { InstagramClient } from './services/messaging/instagramClient.js';
+import { InboxService } from './services/messaging/inbox.service.js';
 import { InboundMessageService } from './services/messaging/inboundMessage.service.js';
 import { WhatsAppAccountResolver } from './services/messaging/whatsappAccountResolver.js';
 import { WhatsAppClient } from './services/messaging/whatsappClient.js';
@@ -41,6 +48,8 @@ import { DeliveriesRepository } from './repositories/deliveries.repository.js';
 import { MerchantIntegrationsRepository } from './repositories/merchantIntegrations.repository.js';
 import { OrdersRepository } from './repositories/orders.repository.js';
 import { WebhookEventsRepository } from './repositories/webhookEvents.repository.js';
+import { MerchantSetupService } from './services/onboarding/merchantSetup.service.js';
+import { PaymentReminderService } from './services/orders/paymentReminder.service.js';
 import { OrderFulfillmentService } from './services/orders/orderFulfillment.service.js';
 import { StripeCheckoutProvider } from './services/stripe/stripeCheckoutProvider.js';
 import { StripeConnectService } from './services/stripe/stripeConnect.service.js';
@@ -49,6 +58,7 @@ import { UberClient } from './services/uber/uberClient.js';
 import { UberCredentialsResolver } from './services/uber/uberCredentialsResolver.js';
 import { UberDirectService } from './services/uber/uberDirect.service.js';
 import { UberTokenProvider } from './services/uber/uberTokenProvider.js';
+import { createInstagramWebhookHandler } from './webhooks/instagram.webhook.js';
 import {
   createConnectEventHandlers,
   createPlatformEventHandlers,
@@ -150,11 +160,20 @@ export function buildContainer(
       : undefined,
   );
 
+  const instagram = new InstagramClient({ graphApiVersion: env.META_GRAPH_API_VERSION, logger });
+  const gateways = {
+    whatsapp: new WhatsAppGateway(repositories.merchants, whatsappAccounts, whatsapp),
+    instagram: new InstagramGateway(
+      repositories.merchants,
+      repositories.merchantIntegrations,
+      secretBox,
+      instagram,
+    ),
+  };
   const messenger = new CustomerMessenger({
     customers: repositories.customers,
     messages: repositories.messages,
-    accounts: whatsappAccounts,
-    whatsapp,
+    gateways,
     logger,
   });
 
@@ -208,12 +227,10 @@ export function buildContainer(
     maxToolIterations: env.AGENT_MAX_TOOL_ITERATIONS,
   });
   const inboundMessages = new InboundMessageService({
-    merchants: repositories.merchants,
+    gateways,
     customers: repositories.customers,
     conversations: repositories.conversations,
     messages: repositories.messages,
-    whatsapp,
-    accounts: whatsappAccounts,
     transcriber,
     imageReader,
     agent,
@@ -232,12 +249,22 @@ export function buildContainer(
     }),
     logger,
   });
+  const billing = new BillingService({
+    stripe,
+    merchants: repositories.merchants,
+    dashboardBaseUrl: env.DASHBOARD_BASE_URL,
+    logger,
+  });
   const fulfillment = new OrderFulfillmentService({
     orders: repositories.orders,
     merchants: repositories.merchants,
     deliveries: repositories.deliveries,
     uber: uberDirect,
     messenger,
+    onOrderPaid: async (order) => {
+      const merchant = await repositories.merchants.findById(order.merchant_id);
+      if (merchant) await billing.reportPaidOrder(merchant, order.id);
+    },
     logger,
   });
 
@@ -261,7 +288,7 @@ export function buildContainer(
     stripe: createStripeWebhookHandler({
       constructEvent: constructStripeEvent,
       secret: env.STRIPE_WEBHOOK_SECRET,
-      handlers: createPlatformEventHandlers(fulfillment),
+      handlers: createPlatformEventHandlers(fulfillment, repositories.orders, billing),
       webhookEvents: repositories.webhookEvents,
       logger,
     }),
@@ -279,16 +306,53 @@ export function buildContainer(
       dispatch: (event) => inboundMessages.enqueue(event),
       logger,
     }),
+    instagram: createInstagramWebhookHandler({
+      appSecret: env.INSTAGRAM_APP_SECRET ?? env.META_APP_SECRET,
+      dispatch: (event) => inboundMessages.enqueue(event),
+      logger,
+    }),
   };
 
+  const paymentReminders = new PaymentReminderService({
+    orders: repositories.orders,
+    merchants: repositories.merchants,
+    messenger,
+    logger,
+    delayMinutes: env.PAYMENT_REMINDER_DELAY_MINUTES,
+  });
+  const inbox = new InboxService({
+    conversations: repositories.conversations,
+    customers: repositories.customers,
+    messages: repositories.messages,
+    messenger,
+    logger,
+  });
+  const merchantSetup = new MerchantSetupService({
+    merchants: repositories.merchants,
+    integrations: repositories.merchantIntegrations,
+    products: repositories.products,
+    whatsapp,
+    instagram,
+    uberTokens: uberTokenProvider,
+    secretBox,
+    apiBaseUrl: env.API_BASE_URL,
+    hasPlatformUberAccount: Boolean(fallbackCredentials),
+    logger,
+  });
+
+  const auth: AuthDeps = {
+    verifyAccessToken: async (token) => {
+      const { data, error } = await db.auth.getUser(token);
+      return error || !data.user ? null : { id: data.user.id, email: data.user.email ?? null };
+    },
+    merchants: repositories.merchants,
+  };
   const api = {
-    requireMerchant: createRequireMerchant({
-      verifyAccessToken: async (token) => {
-        const { data, error } = await db.auth.getUser(token);
-        return error ? null : (data.user?.id ?? null);
-      },
-      merchants: repositories.merchants,
-    }),
+    requireUser: createRequireUser(auth),
+    requireMerchant: createRequireMerchant(auth),
+    setup: createSetupController(merchantSetup),
+    conversations: createConversationsController(inbox),
+    billing: createBillingController(billing),
     catalog: createCatalogController(catalogImport),
     payments: createPaymentsController(stripeConnect),
     orders: createOrdersController({ orders: repositories.orders, fulfillment }),
@@ -306,6 +370,10 @@ export function buildContainer(
     fulfillment,
     catalogImport,
     stripeConnect,
+    paymentReminders,
+    billing,
+    inbox,
+    merchantSetup,
     webhooks,
     api,
   };

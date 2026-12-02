@@ -71,4 +71,13 @@ export class ProductsRepository {
     const { error } = await this.db.from('products').upsert(products, { onConflict: 'id' });
     if (error) throw new DatabaseError('products.updateMany', error);
   }
+
+  async count(merchantId: string): Promise<number> {
+    const { count, error } = await this.db
+      .from('products')
+      .select('id', { count: 'exact', head: true })
+      .eq('merchant_id', merchantId);
+    if (error) throw new DatabaseError('products.count', error);
+    return count ?? 0;
+  }
 }
