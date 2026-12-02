@@ -54,3 +54,18 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+
+  # Sauvegarde quotidienne de la base, conservée 14 jours dans ./backups.
+  # Renseigner SUPABASE_DB_URL dans .env (Supabase : Connect > Session pooler).
+  backup:
+    <<: *defaults
+    image: postgres:17-alpine
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      SUPABASE_DB_URL: ${SUPABASE_DB_URL:-}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    mem_limit: 256m
+

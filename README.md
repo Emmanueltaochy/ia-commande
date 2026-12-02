@@ -208,6 +208,10 @@ ne sont jamais converties entre elles.
 - **Serveur partagé (VPS)** : `deploy/docker-compose.yml` lance l'API et le dashboard,
   en écoute sur `127.0.0.1` uniquement (ports 4311 et 4310), avec mémoire et journaux
   plafonnés. Le reverse proxy du serveur les expose en HTTPS.
+- **Sauvegardes** : le même fichier lance un service qui archive la base chaque jour dans
+  `deploy/backups/` (14 jours conservés), dès que `SUPABASE_DB_URL` est renseignée. Indispensable
+  sur l'offre gratuite de Supabase, qui n'en fait aucune. Copier régulièrement ce dossier
+  hors du serveur.
 - **API** : `apps/api/Dockerfile` (Node 22). Sur Railway ou Render, pointer le service sur
   le dossier `apps/api` et renseigner les variables de `.env.example`. L'API écoute sur `PORT`.
 - **Dashboard** : `apps/dashboard`, déployable tel quel sur Vercel ou tout hébergeur Node
