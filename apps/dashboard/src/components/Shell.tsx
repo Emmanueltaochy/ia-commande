@@ -5,10 +5,11 @@ import { usePathname } from 'next/navigation';
 import { useState } from 'react';
 import { useApp } from './AppProvider';
 
-const NAV = [
+const NAV: Array<{ href: string; label: string; match?: string }> = [
   { href: '/', label: 'Commandes' },
+  { href: '/conversations', label: 'Messages' },
   { href: '/catalog', label: 'Catalogue' },
-  { href: '/settings/payments', label: 'Paiements' },
+  { href: '/settings/shop', label: 'Réglages', match: '/settings' },
 ];
 
 function AiSwitch() {
@@ -64,7 +65,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
           <p className="font-display text-xl font-semibold tracking-tight">{merchant.name}</p>
           <nav aria-label="Navigation principale" className="order-3 flex w-full gap-1 sm:order-none sm:w-auto">
             {NAV.map((item) => {
-              const current = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href);
+              const current = item.href === '/' ? pathname === '/' : pathname.startsWith(item.match ?? item.href);
               return (
                 <Link
                   key={item.href}

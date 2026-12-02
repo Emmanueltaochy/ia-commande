@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { getSupabase } from '@/lib/supabase';
@@ -77,6 +78,12 @@ export default function LoginPage() {
           >
             {busy ? 'Connexion…' : 'Se connecter'}
           </button>
+          <p className="mt-5 text-sm text-bottle-soft">
+            Pas encore de compte ?{' '}
+            <Link href="/signup" className="font-medium text-bottle underline underline-offset-4">
+              Créer ma boutique
+            </Link>
+          </p>
         </form>
       </section>
     </main>

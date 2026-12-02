@@ -21,10 +21,10 @@ export function useApp(): AppState {
   return value;
 }
 
-type Status = 'loading' | 'ready' | 'no-merchant' | 'error';
+type Status = 'loading' | 'ready' | 'error';
 
 const MERCHANT_COLUMNS =
-  'id, name, currency, timezone, ai_paused, plan, stripe_account_id, stripe_charges_enabled';
+  'id, name, currency, timezone, ai_paused, plan, subscription_status, country, stripe_account_id, stripe_charges_enabled';
 
 /** Vérifie la session, charge la boutique du commerçant et la met à disposition des pages. */
 export function AppProvider({ children }: { children: React.ReactNode }) {
@@ -43,12 +43,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     if (!data) {
-      setStatus('no-merchant');
+      // Compte sans boutique : on l'emmène la créer.
+      router.replace('/onboarding');
       return;
     }
     setMerchant(data as Merchant);
     setStatus('ready');
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     const supabase = getSupabase();
@@ -101,18 +102,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   return (
     <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6">
       {status === 'loading' && <p className="text-bottle-soft">Ouverture du comptoir…</p>}
-      {status === 'no-merchant' && (
-        <>
-          <h1 className="font-display text-3xl font-semibold">Votre boutique n’est pas encore configurée</h1>
-          <p className="mt-3 text-bottle-soft">
-            Votre compte existe, mais aucune boutique ne lui est rattachée. Contactez l’équipe
-            Click-to-Deliver pour terminer l’installation.
-          </p>
-          <button onClick={() => void signOut()} className="mt-6 self-start font-medium underline underline-offset-4">
-            Se déconnecter
-          </button>
-        </>
-      )}
       {status === 'error' && (
         <>
           <h1 className="font-display text-3xl font-semibold">Impossible de charger votre boutique</h1>

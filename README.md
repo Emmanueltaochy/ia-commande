@@ -13,6 +13,12 @@ déclenchement automatique d'un coursier Uber Direct.
 | 3 | Moteur IA & WhatsApp (webhook, Whisper, boucle d'agent, mémoire) | ✅ |
 | 4 | Stripe Connect (Checkout, webhook → course Uber) + import catalogue IA | ✅ |
 | 5 | Dashboard commerçant (Next.js + Tailwind) | ✅ |
+| 6 | Inscription en libre-service, réglages, connexion des canaux et d'Uber | ✅ |
+| 7 | Instagram, boîte de réception, relance des paniers, vente additionnelle | ✅ |
+| 8 | Abonnement SaaS (Stripe Billing), remboursements, déploiement, CI | ✅ |
+
+Non couvert : l'offre Multi-boutiques (plusieurs points de vente, routage vers la boutique
+la plus proche), vendue sur devis.
 
 ## Architecture
 
@@ -118,6 +124,73 @@ Deux points d'entrée à déclarer dans Stripe, chacun avec son secret de signat
 | `{API_BASE_URL}/webhooks/stripe` | Compte plateforme | `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` | `STRIPE_WEBHOOK_SECRET` |
 | `{API_BASE_URL}/webhooks/stripe/connect` | Comptes connectés | `account.updated` | `STRIPE_CONNECT_WEBHOOK_SECRET` |
 
+## Canaux de messagerie
+
+WhatsApp et Instagram partagent le même traitement : chaque canal fournit une
+« passerelle » (`apps/api/src/services/messaging/gateways.ts`) et le reste du produit
+(agent, boîte de réception, notifications de livraison, relances) ne connaît que cette
+interface.
+
+| Canal | Webhook | Particularité |
+|---|---|---|
+| WhatsApp | `{API_BASE_URL}/webhooks/whatsapp` | Le numéro du client est connu d'office |
+| Instagram | `{API_BASE_URL}/webhooks/instagram` | L'IA demande son téléphone au client avant la livraison |
+
+Le commerçant relie ses comptes depuis Réglages → Messagerie. Les identifiants sont
+vérifiés auprès de Meta avant d'être chiffrés (AES-256-GCM) et enregistrés.
+
+## Mise en service d'une boutique
+
+Tout se fait depuis le dashboard, sans intervention de la plateforme :
+
+1. Création du compte (`/signup`), puis de la boutique (`/onboarding`).
+2. Import du catalogue par IA.
+3. Connexion de WhatsApp ou d'Instagram, puis du compte Uber Direct.
+4. Inscription à Stripe pour encaisser.
+
+La page d'accueil affiche les étapes restantes tant que la configuration est incomplète.
+
+## Offres et abonnement
+
+L'abonnement du commerçant passe par Stripe Billing (`apps/api/src/services/billing/`).
+Les tarifs vivent dans Stripe et sont retrouvés par leur *lookup key*, ce qui permet de
+changer un prix sans redéployer. À créer dans Stripe, pour chaque devise (`eur`, `chf`) :
+
+| Lookup key | Type de prix |
+|---|---|
+| `ctd_starter_base_<devise>`, `ctd_pro_base_<devise>` | Récurrent mensuel |
+| `ctd_starter_orders_<devise>`, `ctd_pro_orders_<devise>` | À l'usage, par paliers (forfait inclus à 0, puis prix unitaire), relié au compteur ci-dessous |
+| `ctd_setup_<devise>` | Ponctuel (frais d'installation) ; facultatif |
+
+Créer aussi un compteur d'usage (*Billing Meter*) dont le nom d'événement est
+`ctd_paid_order` : l'API lui envoie un événement par commande payée.
+
+Les événements `customer.subscription.created`, `.updated` et `.deleted` sont à ajouter
+au webhook plateforme (`/webhooks/stripe`), ainsi que `charge.refunded` pour le suivi
+des remboursements. À la souscription, les conditions de l'offre (commandes incluses,
+prix au-delà, commission) sont recopiées sur la boutique.
+
+| Fonction | Starter | Pro |
+|---|---|---|
+| Agent IA, texte et notes vocales | oui | oui |
+| Import du catalogue par IA | oui | oui |
+| Lecture des photos | non | oui |
+| Vente additionnelle | non | oui |
+| Relance des paniers abandonnés | non | oui |
+
+## Déploiement
+
+- **API** : `apps/api/Dockerfile` (Node 22). Sur Railway ou Render, pointer le service sur
+  le dossier `apps/api` et renseigner les variables de `.env.example`. L'API écoute sur `PORT`.
+- **Dashboard** : `apps/dashboard`, déployable tel quel sur Vercel ou tout hébergeur Node
+  (`npm run build`, `npm start`). Les trois variables `NEXT_PUBLIC_*` sont lues au build.
+- **Base** : appliquer les migrations de `supabase/migrations/` dans l'ordre (`supabase db push`).
+- **Intégration continue** : `.github/workflows/ci.yml` vérifie les types, lance les tests,
+  construit les deux applications et applique les migrations sur un PostgreSQL vierge.
+
+L'API peut tourner en plusieurs instances, à une réserve près : l'ordre de traitement des
+messages d'un même client est garanti en mémoire, donc par instance.
+
 ## API du dashboard
 
 Toutes les routes exigent `Authorization: Bearer <jeton Supabase du commerçant>`.
@@ -129,6 +202,12 @@ Toutes les routes exigent `Authorization: Bearer <jeton Supabase du commerçant>
 | `POST /api/payments/onboarding` | Renvoie le lien d'inscription Stripe Express. |
 | `GET /api/payments/status` | État du compte Stripe du commerçant. |
 | `POST /api/orders/:orderId/delivery` | Relance la course Uber d'une commande payée dont la livraison a échoué. |
+| `POST /api/onboarding` | Crée la boutique du compte connecté (seule route ouverte sans boutique). |
+| `GET /api/setup` | Étapes de configuration restantes. |
+| `GET /api/integrations` | État des connexions WhatsApp, Instagram et Uber, sans aucun secret. |
+| `PUT /api/integrations/whatsapp`, `/instagram`, `/uber` | Vérifie puis enregistre des identifiants. |
+| `POST /api/conversations/:id/messages` | Réponse manuelle à un client ; met l'IA en pause sur ce fil. |
+| `POST /api/billing/checkout`, `/billing/portal` | Souscription à une offre et gestion de l'abonnement. |
 
 ## Dashboard commerçant
 
@@ -141,7 +220,12 @@ npm run dev                  # http://localhost:3000
 
 | Page | Contenu |
 |---|---|
-| `/login` | Connexion (e-mail et mot de passe Supabase Auth) |
+| `/signup`, `/login` | Création de compte et connexion (Supabase Auth) |
+| `/onboarding` | Création de la boutique |
+| `/conversations` | Boîte de réception : lecture des échanges, réponse manuelle, pause de l'IA par client |
+| `/settings/shop` | Adresse de retrait, temps de préparation, horaires d'ouverture, consignes pour l'IA |
+| `/settings/channels`, `/settings/delivery` | Connexion de WhatsApp, d'Instagram et d'Uber Direct |
+| `/settings/billing` | Offre en cours, souscription, gestion de l'abonnement |
 | `/` | Commandes en direct : à préparer, en route, livrées aujourd'hui ; avancement du coursier ; chiffre du jour ; relance d'une course en échec |
 | `/catalog` | Catalogue, masquage d'un produit, import par IA avec relecture avant enregistrement |
 | `/settings/payments` | État du compte Stripe et lien d'inscription |
@@ -151,13 +235,11 @@ L'interrupteur « Pause IA » est dans l'en-tête de toutes les pages. Le dashbo
 Supabase directement avec la clé publique (les règles RLS limitent chaque commerçant à
 sa boutique) et se met à jour en temps réel ; les actions sensibles passent par l'API.
 
-La création d'une boutique (ligne `merchants` rattachée à un utilisateur Supabase) se
-fait côté plateforme : il n'y a pas d'inscription en libre-service.
-
 ## Base de données
 
 Scripts : [`supabase/migrations/`](supabase/migrations/) (schéma initial, puis fonction de
-recherche catalogue `search_products`, puis passage atomique à « payée » `mark_order_paid`).
+recherche catalogue `search_products`, passage atomique à « payée » `mark_order_paid`,
+puis boîte de réception et relance des paniers).
 
 Application : `supabase db push`, ou coller le fichier dans l'éditeur SQL de Supabase.
 

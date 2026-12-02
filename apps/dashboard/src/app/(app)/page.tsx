@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '@/components/AppProvider';
 import { OrderTicket } from '@/components/OrderTicket';
+import { SetupChecklist } from '@/components/SetupChecklist';
 import { isToday, money, plural } from '@/lib/format';
 import { getSupabase } from '@/lib/supabase';
 import type { Order } from '@/lib/types';
@@ -115,6 +116,7 @@ export default function LiveOrdersPage() {
 
   return (
     <>
+      <SetupChecklist />
       <section aria-live="polite">
         <h1 className="max-w-3xl font-display text-4xl leading-[1.05] font-semibold tracking-tight sm:text-5xl">
           {headline}

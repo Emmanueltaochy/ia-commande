@@ -28,6 +28,8 @@ export interface Merchant {
   timezone: string;
   ai_paused: boolean;
   plan: 'starter' | 'pro' | 'multi';
+  subscription_status: 'trialing' | 'active' | 'past_due' | 'canceled';
+  country: 'FR' | 'BE' | 'CH';
   stripe_account_id: string | null;
   stripe_charges_enabled: boolean;
 }
@@ -92,4 +94,49 @@ export interface ImportedProduct {
   sku: string | null;
   stock_quantity: number | null;
   requires_age_check: boolean;
+}
+
+/** Réglages de la boutique modifiables par le commerçant. */
+export interface ShopSettings {
+  name: string;
+  contact_email: string | null;
+  pickup_address: string | null;
+  pickup_phone: string | null;
+  pickup_instructions: string | null;
+  prep_time_minutes: number;
+  opening_hours: Record<string, Array<[string, string]>>;
+  ai_instructions: string | null;
+}
+
+export interface Conversation {
+  id: string;
+  channel: 'whatsapp' | 'instagram';
+  status: 'active' | 'awaiting_payment' | 'human_handoff' | 'closed';
+  ai_paused: boolean;
+  last_inbound_at: string | null;
+  last_message_at: string | null;
+  customers: { display_name: string | null; phone: string | null; channel_user_id: string } | null;
+}
+
+export interface Message {
+  id: string;
+  role: 'customer' | 'assistant' | 'merchant' | 'tool' | 'system';
+  content_type: string;
+  content: string | null;
+  created_at: string;
+}
+
+export interface SetupStatus {
+  shop: boolean;
+  catalog: boolean;
+  whatsapp: boolean;
+  delivery: boolean;
+  payments: boolean;
+}
+
+export interface Integrations {
+  whatsapp: { connected: boolean; displayNumber: string | null; phoneNumberId: string | null };
+  instagram: { connected: boolean; accountId: string | null };
+  uber: { connected: boolean; customerId: string | null; usesPlatformAccount: boolean };
+  webhooks: { whatsapp: string; instagram: string; uber: string };
 }
