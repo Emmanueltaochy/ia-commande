@@ -205,6 +205,9 @@ ne sont jamais converties entre elles.
 
 ## Déploiement
 
+- **Serveur partagé (VPS)** : `deploy/docker-compose.yml` lance l'API et le dashboard,
+  en écoute sur `127.0.0.1` uniquement (ports 4311 et 4310), avec mémoire et journaux
+  plafonnés. Le reverse proxy du serveur les expose en HTTPS.
 - **API** : `apps/api/Dockerfile` (Node 22). Sur Railway ou Render, pointer le service sur
   le dossier `apps/api` et renseigner les variables de `.env.example`. L'API écoute sur `PORT`.
 - **Dashboard** : `apps/dashboard`, déployable tel quel sur Vercel ou tout hébergeur Node
