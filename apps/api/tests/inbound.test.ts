@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { KeyedQueue } from '../src/lib/keyedQueue.js';
 import { FALLBACK_REPLY, InboundMessageService } from '../src/services/messaging/inboundMessage.service.js';
+import { CustomerMessenger } from '../src/services/messaging/customerMessenger.js';
 import { signMetaPayload } from '../src/services/messaging/metaSignature.js';
 import { WhatsAppClient } from '../src/services/messaging/whatsappClient.js';
 import {
@@ -226,6 +227,8 @@ describe('Webhook WhatsApp', () => {
       logger: silentLogger,
       webhooks: {
         uber: noop as never,
+        stripe: noop as never,
+        stripeConnect: noop as never,
         whatsappVerify: createWhatsAppVerifyHandler({ verifyToken: 'verify_me' }),
         whatsapp: createWhatsAppWebhookHandler({
           appSecret: SECRET,
@@ -388,14 +391,17 @@ describe('Notifications de livraison WhatsApp', () => {
     });
     const messages = new FakeMessages();
     const sendText = vi.fn(async () => 'wamid.out');
-    const notifier = new WhatsAppDeliveryNotifier({
-      orders,
+    const messenger = new CustomerMessenger({
       customers: { findById: async () => customer() },
-      merchants: { findById: async () => m },
       messages,
       accounts: { forMerchant: async () => ACCOUNT },
       whatsapp: { sendText },
       logger: silentLogger,
+    });
+    const notifier = new WhatsAppDeliveryNotifier({
+      orders,
+      merchants: { findById: async () => m },
+      messenger,
     });
     await notifier.notifyStatusChange({
       delivery: { order_id: created.id } as DeliveryRow,

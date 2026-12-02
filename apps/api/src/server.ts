@@ -6,7 +6,12 @@ import { buildContainer } from './container.js';
 const env = loadEnv();
 const logger = createLogger(env.LOG_LEVEL);
 const container = buildContainer(env, logger);
-const app = createApp({ logger, webhooks: container.webhooks });
+const app = createApp({
+  logger,
+  webhooks: container.webhooks,
+  api: container.api,
+  corsAllowedOrigins: env.CORS_ALLOWED_ORIGINS,
+});
 
 const server = app.listen(env.PORT, () => {
   logger.info({ port: env.PORT, env: env.NODE_ENV }, 'API Click-to-Deliver démarrée');

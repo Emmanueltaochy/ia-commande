@@ -89,4 +89,22 @@ export class OrdersRepository {
       .eq('status', 'awaiting_payment');
     if (error) throw new DatabaseError('orders.cancelUnpaid', error);
   }
+
+  /**
+   * Passe la commande à « payée » (fonction SQL atomique `mark_order_paid` : statut,
+   * stock, compteurs client). Renvoie false si elle n'était plus en attente de paiement.
+   */
+  async markPaid(id: string, paymentIntentId: string | null): Promise<boolean> {
+    const { data, error } = await this.db.rpc('mark_order_paid', {
+      p_order_id: id,
+      p_payment_intent_id: paymentIntentId,
+    });
+    if (error) throw new DatabaseError('orders.markPaid', error);
+    return data === true;
+  }
+
+  async setStatus(id: string, status: OrderStatus): Promise<void> {
+    const { error } = await this.db.from('orders').update({ status }).eq('id', id);
+    if (error) throw new DatabaseError('orders.setStatus', error);
+  }
 }

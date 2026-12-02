@@ -32,6 +32,10 @@ describe('loadEnv', () => {
     OPENAI_API_KEY: 'sk-test',
     META_APP_SECRET: 'secret',
     META_WEBHOOK_VERIFY_TOKEN: 'verify',
+    STRIPE_SECRET_KEY: 'sk_test_x',
+    STRIPE_WEBHOOK_SECRET: 'whsec_x',
+    STRIPE_CHECKOUT_SUCCESS_URL: 'https://app.test/pay/success',
+    STRIPE_CHECKOUT_CANCEL_URL: 'https://app.test/pay/cancel',
   };
 
   it('applique les valeurs par défaut et ignore les variables vides', () => {

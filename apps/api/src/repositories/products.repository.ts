@@ -1,6 +1,21 @@
 import { DatabaseError } from '../lib/errors.js';
 import type { Db } from '../lib/supabase.js';
-import type { ProductRow, ProductSearchResult } from '../types/database.js';
+import type { Currency, ProductRow, ProductSearchResult } from '../types/database.js';
+
+export interface ProductWrite {
+  /** Présent pour mettre à jour un produit existant, absent pour en créer un. */
+  id?: string;
+  merchant_id: string;
+  name: string;
+  description: string | null;
+  category: string | null;
+  price_cents: number;
+  currency: Currency;
+  sku: string | null;
+  stock_quantity: number | null;
+  requires_age_check: boolean;
+  source: 'manual' | 'ai_import';
+}
 
 export class ProductsRepository {
   constructor(private readonly db: Db) {}
@@ -30,5 +45,30 @@ export class ProductsRepository {
       .in('id', ids);
     if (error) throw new DatabaseError('products.findByIds', error);
     return (data ?? []) as ProductRow[];
+  }
+
+  /** Nom et référence de tous les produits, pour rapprocher un import du catalogue existant. */
+  async listIdentifiers(
+    merchantId: string,
+  ): Promise<Array<{ id: string; name: string; sku: string | null }>> {
+    const { data, error } = await this.db
+      .from('products')
+      .select('id, name, sku')
+      .eq('merchant_id', merchantId)
+      .limit(10_000);
+    if (error) throw new DatabaseError('products.listIdentifiers', error);
+    return (data ?? []) as Array<{ id: string; name: string; sku: string | null }>;
+  }
+
+  async insertMany(products: ProductWrite[]): Promise<void> {
+    if (products.length === 0) return;
+    const { error } = await this.db.from('products').insert(products);
+    if (error) throw new DatabaseError('products.insertMany', error);
+  }
+
+  async updateMany(products: Array<ProductWrite & { id: string }>): Promise<void> {
+    if (products.length === 0) return;
+    const { error } = await this.db.from('products').upsert(products, { onConflict: 'id' });
+    if (error) throw new DatabaseError('products.updateMany', error);
   }
 }

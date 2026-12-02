@@ -4,6 +4,8 @@ export interface WebhookHandlers {
   uber: RequestHandler;
   whatsappVerify: RequestHandler;
   whatsapp: RequestHandler;
+  stripe: RequestHandler;
+  stripeConnect: RequestHandler;
 }
 
 /**
@@ -17,6 +19,8 @@ export function createWebhookRouter(handlers: WebhookHandlers): Router {
   router.post('/uber', rawBody, handlers.uber);
   router.get('/whatsapp', handlers.whatsappVerify);
   router.post('/whatsapp', rawBody, handlers.whatsapp);
+  router.post('/stripe', rawBody, handlers.stripe);
+  router.post('/stripe/connect', rawBody, handlers.stripeConnect);
 
   return router;
 }

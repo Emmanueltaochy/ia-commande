@@ -11,7 +11,7 @@ déclenchement automatique d'un coursier Uber Direct.
 | 1 | Architecture, `.env.example`, schéma Supabase (tables, index, RLS) | ✅ |
 | 2 | Intégration Uber Direct (OAuth, devis, course, webhook de statut) | ✅ |
 | 3 | Moteur IA & WhatsApp (webhook, Whisper, boucle d'agent, mémoire) | ✅ |
-| 4 | Stripe Connect (Checkout, webhook → course Uber) + import catalogue IA | à faire |
+| 4 | Stripe Connect (Checkout, webhook → course Uber) + import catalogue IA | ✅ |
 | 5 | Dashboard commerçant (Next.js + Tailwind) | à faire |
 
 ## Architecture
@@ -24,13 +24,14 @@ ia-commande/
 │   │   ├── src/
 │   │   │   ├── config/           # Chargement/validation de l'env, logger
 │   │   │   ├── routes/           # Déclaration des routes HTTP
-│   │   │   ├── controllers/      # Endpoints du dashboard (catalogue, commandes, onboarding)
+│   │   │   ├── controllers/      # Endpoints du dashboard (catalogue, paiement, commandes)
 │   │   │   ├── webhooks/         # Entrées externes : Meta, Stripe, Uber (signature + idempotence)
 │   │   │   ├── services/
 │   │   │   │   ├── ai/           # Boucle d'agent, tools, prompt, mémoire ; adaptateurs openai/ et anthropic/
 │   │   │   │   ├── messaging/    # Clients WhatsApp Cloud API / Instagram Messaging
 │   │   │   │   ├── uber/         # Token OAuth, devis, création de course
 │   │   │   │   ├── stripe/       # Connect Express, Checkout, commission
+│   │   │   │   ├── catalog/      # Import de catalogue par IA
 │   │   │   │   └── orders/       # Cycle de vie commande : paiement → course → suivi
 │   │   │   ├── repositories/     # Accès Supabase (une classe par table)
 │   │   │   ├── middlewares/      # Auth JWT Supabase, raw body, gestion d'erreurs
@@ -96,10 +97,43 @@ transcrites par Whisper (OpenAI).
 `{API_BASE_URL}/webhooks/whatsapp` avec le jeton `META_WEBHOOK_VERIFY_TOKEN`, et
 s'abonner au champ `messages`.
 
+## Paiement (Stripe Connect)
+
+Le client paie sur Stripe Checkout ; le montant (panier + livraison) est reversé au
+compte Express du commerçant, moins la commission SaaS (`application_fee_amount`).
+À réception de `checkout.session.completed`, la commande passe à « payée », la course
+Uber est créée et le client reçoit la confirmation sur WhatsApp.
+
+| Élément | Fichier |
+|---|---|
+| Session Checkout (produits, livraison, commission) | `apps/api/src/services/stripe/stripeCheckoutProvider.ts` |
+| Inscription du commerçant à Stripe Express | `apps/api/src/services/stripe/stripeConnect.service.ts` |
+| Paiement reçu → course Uber → message client | `apps/api/src/services/orders/orderFulfillment.service.ts` |
+| Webhooks Stripe | `apps/api/src/webhooks/stripe.webhook.ts` |
+
+Deux points d'entrée à déclarer dans Stripe, chacun avec son secret de signature :
+
+| URL | Portée | Événements | Variable |
+|---|---|---|---|
+| `{API_BASE_URL}/webhooks/stripe` | Compte plateforme | `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` | `STRIPE_WEBHOOK_SECRET` |
+| `{API_BASE_URL}/webhooks/stripe/connect` | Comptes connectés | `account.updated` | `STRIPE_CONNECT_WEBHOOK_SECRET` |
+
+## API du dashboard
+
+Toutes les routes exigent `Authorization: Bearer <jeton Supabase du commerçant>`.
+
+| Route | Rôle |
+|---|---|
+| `POST /api/catalog/import/preview` | Fait lire un catalogue par l'IA (fichier `file` : PDF, photo, CSV, texte — ou JSON `{ "text" }`). N'enregistre rien. |
+| `POST /api/catalog/import/commit` | Enregistre les produits validés (`{ "products": [...] }`). Met à jour ceux qui existent déjà. |
+| `POST /api/payments/onboarding` | Renvoie le lien d'inscription Stripe Express. |
+| `GET /api/payments/status` | État du compte Stripe du commerçant. |
+| `POST /api/orders/:orderId/delivery` | Relance la course Uber d'une commande payée dont la livraison a échoué. |
+
 ## Base de données
 
 Scripts : [`supabase/migrations/`](supabase/migrations/) (schéma initial, puis fonction de
-recherche catalogue `search_products`).
+recherche catalogue `search_products`, puis passage atomique à « payée » `mark_order_paid`).
 
 Application : `supabase db push`, ou coller le fichier dans l'éditeur SQL de Supabase.
 

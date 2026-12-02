@@ -20,6 +20,7 @@ export function merchant(overrides: Partial<MerchantRow> = {}): MerchantRow {
     name: 'Cave du Lac',
     slug: 'cave-du-lac',
     vertical: 'caviste',
+    contact_email: 'contact@cavedulac.test',
     country: 'CH',
     currency: 'CHF',
     locale: 'fr',
@@ -40,6 +41,7 @@ export function merchant(overrides: Partial<MerchantRow> = {}): MerchantRow {
     transaction_fee_bps: 100,
     stripe_account_id: 'acct_1',
     stripe_charges_enabled: true,
+    stripe_payouts_enabled: true,
     ...overrides,
   };
 }

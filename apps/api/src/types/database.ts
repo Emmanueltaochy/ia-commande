@@ -76,6 +76,7 @@ export interface MerchantRow {
   name: string;
   slug: string;
   vertical: string;
+  contact_email: string | null;
   country: 'FR' | 'BE' | 'CH';
   currency: Currency;
   locale: string;
@@ -96,6 +97,7 @@ export interface MerchantRow {
   transaction_fee_bps: number;
   stripe_account_id: string | null;
   stripe_charges_enabled: boolean;
+  stripe_payouts_enabled: boolean;
 }
 
 export interface CustomerRow {

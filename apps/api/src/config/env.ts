@@ -11,6 +11,16 @@ const envSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(3001),
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+    DASHBOARD_BASE_URL: z.string().url().default('http://localhost:3000'),
+    CORS_ALLOWED_ORIGINS: z
+      .string()
+      .default('http://localhost:3000')
+      .transform((value) =>
+        value
+          .split(',')
+          .map((origin) => origin.trim())
+          .filter(Boolean),
+      ),
 
     SUPABASE_URL: z.string().url(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().min(1),
@@ -38,6 +48,15 @@ const envSchema = z
     META_GRAPH_API_VERSION: z.string().regex(/^v\d+\.\d+$/).default('v21.0'),
     WHATSAPP_DEMO_PHONE_NUMBER_ID: optionalString,
     WHATSAPP_DEMO_ACCESS_TOKEN: optionalString,
+
+    STRIPE_SECRET_KEY: z.string().min(1),
+    // Secret du point d'entrée « compte plateforme » (paiements des clients).
+    STRIPE_WEBHOOK_SECRET: z.string().min(1),
+    // Secret du point d'entrée « comptes connectés » (activation des commerçants).
+    STRIPE_CONNECT_WEBHOOK_SECRET: optionalString,
+    STRIPE_CHECKOUT_SUCCESS_URL: z.string().url(),
+    STRIPE_CHECKOUT_CANCEL_URL: z.string().url(),
+    STRIPE_CHECKOUT_EXPIRES_MINUTES: z.coerce.number().int().min(30).max(1440).default(30),
 
     UBER_DIRECT_AUTH_URL: z.string().url().default('https://auth.uber.com/oauth/v2/token'),
     UBER_DIRECT_API_BASE_URL: z.string().url().default('https://api.uber.com/v1'),

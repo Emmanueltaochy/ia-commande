@@ -68,4 +68,17 @@ export class DeliveriesRepository {
     const { error } = await this.db.from('deliveries').update(changes).eq('id', id);
     if (error) throw new DatabaseError('deliveries.update', error);
   }
+
+  /** Dernière course créée pour une commande (il peut y en avoir plusieurs après un échec). */
+  async findLatestByOrderId(orderId: string): Promise<DeliveryRow | null> {
+    const { data, error } = await this.db
+      .from('deliveries')
+      .select('*')
+      .eq('order_id', orderId)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new DatabaseError('deliveries.findLatestByOrderId', error);
+    return data as DeliveryRow | null;
+  }
 }
