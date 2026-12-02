@@ -16,6 +16,7 @@ déclenchement automatique d'un coursier Uber Direct.
 | 6 | Inscription en libre-service, réglages, connexion des canaux et d'Uber | ✅ |
 | 7 | Instagram, boîte de réception, relance des paniers, vente additionnelle | ✅ |
 | 8 | Abonnement SaaS (Stripe Billing), remboursements, déploiement, CI | ✅ |
+| 9 | Espace admin : indicateurs, boutiques, exports | ✅ |
 
 Non couvert : l'offre Multi-boutiques (plusieurs points de vente, routage vers la boutique
 la plus proche), vendue sur devis.
@@ -177,6 +178,30 @@ prix au-delà, commission) sont recopiées sur la boutique.
 | Lecture des photos | non | oui |
 | Vente additionnelle | non | oui |
 | Relance des paniers abandonnés | non | oui |
+
+## Espace admin (pilotage de la plateforme)
+
+Accessible sur `/admin`, réservé aux comptes inscrits dans la table `platform_admins`.
+Pour vous y ajouter, une fois votre compte créé dans le dashboard :
+
+```sql
+insert into public.platform_admins (user_id)
+select id from auth.users where email = 'vous@exemple.com';
+```
+
+| Écran | Contenu |
+|---|---|
+| Vue d'ensemble | Boutiques abonnées et à l'essai, revenu récurrent estimé, commissions, volume encaissé, panier moyen, entonnoir message → livraison, attrition, réachat, répartition par offre, pays et métier, alertes d'exploitation |
+| Boutiques | Une ligne par boutique : offre, configuration manquante, commandes, volume et commissions sur 30 jours |
+| Exports | Fichiers CSV des boutiques et des commandes, sans donnée personnelle des clients finaux |
+
+Les agrégats sont calculés en base (`admin_overview`, `admin_merchants`). Une photographie
+quotidienne (`platform_daily_snapshots`) construit l'historique des courbes : elle démarre
+le jour du premier déploiement et ne peut pas être reconstituée après coup.
+
+Deux limites à connaître avant de présenter ces chiffres à un tiers : le revenu récurrent
+est estimé au prix catalogue (les montants facturés font foi dans Stripe), et les devises
+ne sont jamais converties entre elles.
 
 ## Déploiement
 

@@ -63,6 +63,7 @@ export interface BillingServiceDeps {
   merchants: Pick<MerchantsRepository, 'findById' | 'findByStripeCustomerId' | 'updateBilling'>;
   dashboardBaseUrl: string;
   logger: Logger;
+  now?: () => Date;
 }
 
 /**
@@ -155,11 +156,16 @@ export class BillingService {
     }
 
     const plan = subscription.metadata.plan;
+    const nowIso = (this.deps.now?.() ?? new Date()).toISOString();
+    const wasSubscribed = merchant.subscription_status === 'active' || merchant.subscription_status === 'past_due';
     const terms = plan === 'starter' || plan === 'pro' ? PLAN_TERMS[plan] : null;
     await this.deps.merchants.updateBilling(merchant.id, {
       subscription_status: status,
       stripe_customer_id: subscription.customerId,
       stripe_subscription_id: subscription.id,
+      // Dates suivies pour mesurer l'attrition dans l'espace admin.
+      ...(status === 'active' && !wasSubscribed && { subscribed_at: nowIso, canceled_at: null }),
+      ...(status === 'canceled' && merchant.subscription_status !== 'canceled' && { canceled_at: nowIso }),
       ...(terms &&
         (plan === 'starter' || plan === 'pro') && {
           plan,

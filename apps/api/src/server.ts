@@ -30,6 +30,16 @@ if (env.PAYMENT_REMINDER_DELAY_MINUTES > 0) {
   ).unref();
 }
 
+// Photographie des indicateurs de la plateforme : au démarrage puis toutes les heures.
+// La ligne du jour est simplement rafraîchie, ce qui construit l'historique de l'espace admin.
+const captureSnapshot = () => {
+  container.adminService
+    .captureSnapshot()
+    .catch((error: unknown) => logger.error({ err: error }, 'Photographie des indicateurs impossible'));
+};
+captureSnapshot();
+setInterval(captureSnapshot, 60 * 60 * 1000).unref();
+
 function shutdown(signal: string): void {
   logger.info({ signal }, 'Arrêt en cours');
   server.close(() => process.exit(0));

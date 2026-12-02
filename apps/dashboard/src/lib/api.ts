@@ -50,3 +50,26 @@ export async function api<T>(path: string, init: { method?: string; json?: unkno
   }
   return payload as T;
 }
+
+/** Télécharge un fichier protégé (export CSV) en passant le jeton, puis le remet au navigateur. */
+export async function apiDownload(path: string, fallbackName: string): Promise<void> {
+  const { data } = await getSupabase().auth.getSession();
+  const token = data.session?.access_token;
+  const base = (process.env.NEXT_PUBLIC_API_BASE_URL ?? '').replace(/\/$/, '');
+  let response: Response;
+  try {
+    response = await fetch(`${base}/api${path}`, { headers: { ...(token && { Authorization: `Bearer ${token}` }) } });
+  } catch {
+    throw new ApiError('Le serveur ne répond pas. Vérifiez votre connexion.', 0, 'network_error');
+  }
+  if (!response.ok) throw new ApiError('Le téléchargement a échoué. Réessayez.', response.status, 'download_failed');
+  const name = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}

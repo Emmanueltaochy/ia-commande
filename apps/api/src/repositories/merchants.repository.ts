@@ -24,7 +24,7 @@ export type MerchantBilling = Pick<
   | 'included_orders'
   | 'overage_fee_cents'
   | 'transaction_fee_bps'
->;
+> & { subscribed_at: string; canceled_at: string | null };
 
 export class MerchantsRepository {
   constructor(private readonly db: Db) {}

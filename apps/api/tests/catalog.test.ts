@@ -202,6 +202,8 @@ describe('API du dashboard', () => {
         requireMerchant: createRequireMerchant(auth),
         setup: { createShop: noop, status: noop, integrations: noop, connectWhatsApp: noop, connectInstagram: noop, connectUber: noop },
         billing: { checkout: noop, portal: noop },
+        requireAdmin: noop,
+        admin: { overview: noop, merchants: noop, history: noop, exportMerchants: noop, exportOrders: noop },
         conversations: { reply: noop },
         catalog: createCatalogController(catalogImport),
         payments: createPaymentsController(connect),

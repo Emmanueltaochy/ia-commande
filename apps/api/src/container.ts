@@ -11,13 +11,19 @@ import { CustomersRepository } from './repositories/customers.repository.js';
 import { MerchantsRepository } from './repositories/merchants.repository.js';
 import { MessagesRepository } from './repositories/messages.repository.js';
 import { ProductsRepository } from './repositories/products.repository.js';
+import { createAdminController } from './controllers/admin.controller.js';
 import { createBillingController } from './controllers/billing.controller.js';
 import { createCatalogController } from './controllers/catalog.controller.js';
 import { createOrdersController } from './controllers/orders.controller.js';
 import { createConversationsController } from './controllers/conversations.controller.js';
 import { createPaymentsController } from './controllers/payments.controller.js';
 import { createSetupController } from './controllers/setup.controller.js';
-import { createRequireMerchant, createRequireUser, type AuthDeps } from './middlewares/auth.js';
+import {
+  createRequireAdmin,
+  createRequireMerchant,
+  createRequireUser,
+  type AuthDeps,
+} from './middlewares/auth.js';
 import { AgentService } from './services/ai/agent.service.js';
 import { AnthropicCatalogExtractor } from './services/ai/anthropic/anthropicCatalogExtractor.js';
 import { AnthropicChatModel } from './services/ai/anthropic/anthropicChatModel.js';
@@ -31,6 +37,7 @@ import type { ChatModel, ImageReader } from './services/ai/ports.js';
 import { createCreatePaymentLinkTool } from './services/ai/tools/createPaymentLink.tool.js';
 import { createGetDeliveryQuoteTool } from './services/ai/tools/getDeliveryQuote.tool.js';
 import { createSearchCatalogTool } from './services/ai/tools/searchCatalog.tool.js';
+import { AdminService } from './services/admin/admin.service.js';
 import { BillingService } from './services/billing/billing.service.js';
 import type { CatalogExtractor } from './services/catalog/catalogExtraction.js';
 import { CatalogImportService } from './services/catalog/catalogImport.service.js';
@@ -347,7 +354,13 @@ export function buildContainer(
     },
     merchants: repositories.merchants,
   };
+  const adminService = new AdminService(db);
   const api = {
+    requireAdmin: createRequireAdmin({
+      verifyAccessToken: auth.verifyAccessToken,
+      isAdmin: (userId) => adminService.isAdmin(userId),
+    }),
+    admin: createAdminController(adminService),
     requireUser: createRequireUser(auth),
     requireMerchant: createRequireMerchant(auth),
     setup: createSetupController(merchantSetup),
@@ -371,6 +384,7 @@ export function buildContainer(
     catalogImport,
     stripeConnect,
     paymentReminders,
+    adminService,
     billing,
     inbox,
     merchantSetup,

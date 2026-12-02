@@ -57,6 +57,25 @@ export function createRequireMerchant(deps: AuthDeps): RequestHandler {
   };
 }
 
+/**
+ * Exige un administrateur de la plateforme (table `platform_admins`). Un commerçant,
+ * même connecté, reçoit la même réponse qu'une route inexistante.
+ */
+export function createRequireAdmin(
+  deps: Pick<AuthDeps, 'verifyAccessToken'> & { isAdmin: (userId: string) => Promise<boolean> },
+): RequestHandler {
+  return async (req, res, next) => {
+    const user = await authenticate(req, res, { ...deps, merchants: { findByOwnerUserId: async () => null } });
+    if (!user) return;
+    if (!(await deps.isAdmin(user.id))) {
+      res.status(404).json({ error: 'not_found' });
+      return;
+    }
+    res.locals.user = user;
+    next();
+  };
+}
+
 export function currentUser(res: Response): AuthenticatedUser {
   return res.locals.user as AuthenticatedUser;
 }

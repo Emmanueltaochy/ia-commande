@@ -14,6 +14,14 @@ export interface ApiHandlers {
   };
   conversations: { reply: RequestHandler };
   billing: { checkout: RequestHandler; portal: RequestHandler };
+  requireAdmin: RequestHandler;
+  admin: {
+    overview: RequestHandler;
+    merchants: RequestHandler;
+    history: RequestHandler;
+    exportMerchants: RequestHandler;
+    exportOrders: RequestHandler;
+  };
   catalog: { preview: RequestHandler; commit: RequestHandler };
   payments: { onboarding: RequestHandler; status: RequestHandler };
   orders: { retryDelivery: RequestHandler };
@@ -35,6 +43,16 @@ export function createApiRouter(handlers: ApiHandlers): Router {
 
   // Seule route ouverte à un compte qui n'a pas encore de boutique.
   router.post('/onboarding', handlers.requireUser, json, handlers.setup.createShop);
+
+  // Espace admin de la plateforme : son propre contrôle d'accès, indépendant des boutiques.
+  const admin = Router();
+  admin.use(handlers.requireAdmin);
+  admin.get('/overview', handlers.admin.overview);
+  admin.get('/merchants', handlers.admin.merchants);
+  admin.get('/history', handlers.admin.history);
+  admin.get('/export/merchants.csv', handlers.admin.exportMerchants);
+  admin.get('/export/orders.csv', handlers.admin.exportOrders);
+  router.use('/admin', admin);
 
   router.use(handlers.requireMerchant);
 
