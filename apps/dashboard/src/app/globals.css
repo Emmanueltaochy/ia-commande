@@ -1,0 +1,71 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/schibsted-grotesk';
+
+/*
+  Identité : le comptoir. Fond zinc, tickets blancs, encre vert bouteille.
+  L'ambre signale ce qui attend une action du commerçant, le rouge ce qui a échoué.
+*/
+@theme {
+  --color-zinc-counter: #e9eeeb;
+  --color-ticket: #ffffff;
+  --color-bottle: #12332b;
+  --color-bottle-soft: #47635b;
+  --color-leaf: #1f8a5b;
+  --color-leaf-tint: #d6ecdf;
+  --color-amber-signal: #f2b01e;
+  --color-amber-tint: #fdf0c8;
+  --color-tomato: #c93a22;
+  --color-tomato-tint: #fbe1da;
+  --color-rule: #cdd6d1;
+
+  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Schibsted Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  background: var(--color-zinc-counter);
+  color: var(--color-bottle);
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-leaf);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Bord perforé d'un ticket : la partie « livraison » se détache du reste de la commande. */
+.ticket-perforation {
+  height: 14px;
+  background:
+    radial-gradient(circle at 7px 0, var(--color-zinc-counter) 5px, transparent 5.5px) 0 0 / 14px 14px repeat-x,
+    linear-gradient(var(--color-ticket), var(--color-ticket));
+}
+
+@keyframes ticket-arrive {
+  from {
+    transform: translateY(-10px);
+    opacity: 0;
+  }
+}
+
+/* Seule animation spontanée de l'interface : un nouveau ticket qui tombe sur le comptoir. */
+.ticket-new {
+  animation: ticket-arrive 260ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ticket-new {
+    animation: none;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+  }
+}

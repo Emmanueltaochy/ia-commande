@@ -12,7 +12,7 @@ déclenchement automatique d'un coursier Uber Direct.
 | 2 | Intégration Uber Direct (OAuth, devis, course, webhook de statut) | ✅ |
 | 3 | Moteur IA & WhatsApp (webhook, Whisper, boucle d'agent, mémoire) | ✅ |
 | 4 | Stripe Connect (Checkout, webhook → course Uber) + import catalogue IA | ✅ |
-| 5 | Dashboard commerçant (Next.js + Tailwind) | à faire |
+| 5 | Dashboard commerçant (Next.js + Tailwind) | ✅ |
 
 ## Architecture
 
@@ -38,7 +38,7 @@ ia-commande/
 │   │   │   ├── lib/              # Client Supabase, chiffrement, erreurs typées
 │   │   │   └── types/            # Types du domaine et des API externes
 │   │   └── tests/
-│   └── dashboard/                # Frontend Next.js + Tailwind (étape 5)
+│   └── dashboard/                # Dashboard commerçant (Next.js + Tailwind)
 └── supabase/
     └── migrations/               # Scripts SQL versionnés
 ```
@@ -129,6 +129,30 @@ Toutes les routes exigent `Authorization: Bearer <jeton Supabase du commerçant>
 | `POST /api/payments/onboarding` | Renvoie le lien d'inscription Stripe Express. |
 | `GET /api/payments/status` | État du compte Stripe du commerçant. |
 | `POST /api/orders/:orderId/delivery` | Relance la course Uber d'une commande payée dont la livraison a échoué. |
+
+## Dashboard commerçant
+
+```bash
+cd apps/dashboard
+cp .env.example .env.local   # URL et clé publique Supabase, URL de l'API
+npm install
+npm run dev                  # http://localhost:3000
+```
+
+| Page | Contenu |
+|---|---|
+| `/login` | Connexion (e-mail et mot de passe Supabase Auth) |
+| `/` | Commandes en direct : à préparer, en route, livrées aujourd'hui ; avancement du coursier ; chiffre du jour ; relance d'une course en échec |
+| `/catalog` | Catalogue, masquage d'un produit, import par IA avec relecture avant enregistrement |
+| `/settings/payments` | État du compte Stripe et lien d'inscription |
+| `/pay/success`, `/pay/cancel` | Pages vues par le client final après le paiement |
+
+L'interrupteur « Pause IA » est dans l'en-tête de toutes les pages. Le dashboard lit
+Supabase directement avec la clé publique (les règles RLS limitent chaque commerçant à
+sa boutique) et se met à jour en temps réel ; les actions sensibles passent par l'API.
+
+La création d'une boutique (ligne `merchants` rattachée à un utilisateur Supabase) se
+fait côté plateforme : il n'y a pas d'inscription en libre-service.
 
 ## Base de données
 
